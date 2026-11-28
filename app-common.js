@@ -14,10 +14,30 @@
   }
   function currentTheme(){ return savedChoice() || ((mq && mq.matches) ? 'dark' : 'light'); }
 
+  // pictures that have a white / light twin for the dark theme (logo, rotating wheel, footer icons, Google Play button)
+  const DARK_IMAGES = {
+    'images/logo.png':                       'images/logo-dark.png',
+    'images/rotating-circle.png':            'images/rotating-circle-dark.png',
+    'images/social/youtube-before.png':      'images/social/youtube-before-dark.png',
+    'images/social/counselling.png':         'images/social/counselling-dark.png',
+    'images/google-play.png':                'images/google-play-dark.png'
+  };
+  function swapImages(t){
+    document.querySelectorAll('img').forEach(img=>{
+      const cur = img.getAttribute('src') || '';
+      const light = img.getAttribute('data-ap-light') || (DARK_IMAGES[cur] ? cur : null);
+      if(!light || !DARK_IMAGES[light]) return;
+      img.setAttribute('data-ap-light', light);
+      const want = (t === 'dark') ? DARK_IMAGES[light] : light;
+      if(cur !== want) img.setAttribute('src', want);
+    });
+  }
+
   let btn = null;
   function paint(){
     const t = currentTheme();
     root.setAttribute('data-theme', t);
+    swapImages(t);
     let meta = document.querySelector('meta[name="theme-color"]');
     if(!meta){ meta = document.createElement('meta'); meta.name = 'theme-color'; document.head.appendChild(meta); }
     meta.content = (t === 'dark') ? '#1D1917' : '#FFFFFF';
