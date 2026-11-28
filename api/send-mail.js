@@ -32,13 +32,13 @@ var BRAND_RED = '#AE1029';
 var SIGN_OFF_TEXT =
   'Warm regards,\n' +
   'Team Ambitious Professionals\n' +
-  'Gandhi Nagar, 1st Line Extn, Brahmapur, Odisha\n' +
+  'Gandhi Nagar, 1st Lane Extension, Brahmapur, Odisha\n' +
   'ambitiousprofessionals12@gmail.com\n' +
   '+91 98531 70049';
 var SIGN_OFF_HTML =
   '<p style="margin:24px 0 0;">Warm regards,<br>' +
   '<b>Team Ambitious Professionals</b><br>' +
-  'Gandhi Nagar, 1st Line Extn, Brahmapur, Odisha<br>' +
+  'Gandhi Nagar, 1st Lane Extension, Brahmapur, Odisha<br>' +
   'ambitiousprofessionals12@gmail.com<br>' +
   '+91 98531 70049</p>';
 
