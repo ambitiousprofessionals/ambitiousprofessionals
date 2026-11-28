@@ -924,7 +924,7 @@ footer .cols div a:hover{color:var(--red);}
 .gp-badge:hover{transform:translateY(-2px);opacity:.92;}
 .ft-map-link{align-items:center !important;}
 .ft-map-badge{
-  width:24px;height:24px;flex-shrink:0;
+  width:56px;height:56px;flex-shrink:0;
   display:flex;align-items:center;justify-content:center;
 }
 .ft-map-badge img{width:100%;height:100%;object-fit:contain;}
@@ -1690,3 +1690,21 @@ html.theme-fading *, html.theme-fading *::before, html.theme-fading *::after{
   width:24vw;max-width:300px;min-width:170px;
 }
 @media(max-width:860px){ .our-commitment .page-decor-circle-alt{opacity:.07;right:-14%;} }
+
+/* ===== DOWNLOAD-APP BAR (home page, between Free Counselling and Loved by our Students) ===== */
+.app-bar{padding:34px 0;background:var(--off);}
+.app-bar-inner{
+  display:flex;align-items:center;gap:22px;flex-wrap:wrap;
+  background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--red);
+  border-radius:16px;padding:22px 30px;box-shadow:0 10px 26px rgba(43,40,35,.07);
+}
+.app-bar-icon{width:54px;height:54px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;}
+.app-bar-icon img{width:100%;height:100%;object-fit:contain;}
+.app-bar-text{flex:1 1 260px;min-width:0;}
+.app-bar-text h3{font-family:var(--head);font-weight:800;font-size:clamp(18px,2.2vw,23px);color:var(--black);margin:0 0 4px;}
+.app-bar-text p{font-size:14px;color:var(--gray);margin:0;}
+.app-bar-btn.gp-badge{margin-top:0;flex:0 0 auto;}
+.app-bar-btn.gp-badge img{width:190px;max-width:100%;}
+@media(max-width:700px){
+  .app-bar-inner{flex-direction:column;text-align:center;padding:24px 20px;border-left-width:1px;border-top:4px solid var(--red);}
+}
