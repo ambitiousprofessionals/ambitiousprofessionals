@@ -76,6 +76,22 @@ document.addEventListener('click', function (e) {
   if (a.origin && a.origin !== window.location.origin) return; // external link — leave alone
   if (!/\.html(\?|#|$)/.test(href)) return; // only intercept normal same-site page links
 
+  // A link that points to a spot on the page we are ALREADY on (e.g. "index.html#counselling" clicked on the
+  // home page) must not fade the page out — nothing reloads, so the page would stay blank. Just scroll there.
+  try {
+    var target = new URL(href, window.location.href);
+    var norm = function (p) { return p.replace(/\/index\.html$/, '/').replace(/\.html$/, '').replace(/\/$/, '') || '/'; };
+    if (target.hash && norm(target.pathname) === norm(window.location.pathname)) {
+      var spot = document.getElementById(decodeURIComponent(target.hash.slice(1)));
+      if (spot) {
+        e.preventDefault();
+        spot.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (window.history && history.pushState) history.pushState(null, '', target.hash);
+      }
+      return;
+    }
+  } catch (err) { /* fall through to the normal behaviour */ }
+
   e.preventDefault();
   document.documentElement.classList.add('page-leaving');
   setTimeout(function () { window.location.href = href; }, 180);
