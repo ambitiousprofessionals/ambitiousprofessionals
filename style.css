@@ -1400,9 +1400,9 @@ body.cat-lock{overflow:hidden;}
 .pc-tone .pc-tile{background:linear-gradient(160deg,var(--ta) 0%,var(--tb) 100%);border-color:rgba(43,40,35,.08);}
 .fchk-dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-left:6px;vertical-align:middle;border:1px solid rgba(43,40,35,.15);}
 
-/* ---- outline buttons that turn dark on hover must show WHITE text (also when the text colour was set on the button itself) ---- */
-.btn-outline:hover,.btn-outline:hover *{color:var(--white) !important;}
-.btn-outline:hover{border-color:var(--black) !important;}
+/* ---- outline buttons that fill on hover: white text on the dark fill (light theme), black text on the white fill (dark theme) ---- */
+.btn-outline:hover,.btn-outline:hover *{color:var(--band-text) !important;}
+.btn-outline:hover{border-color:var(--band) !important;}
 
 /* ============================================================
    FULL-PAGE  MY CART / MY ORDERS
