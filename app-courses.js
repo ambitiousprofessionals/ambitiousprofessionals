@@ -805,6 +805,80 @@ function initCoursesFromURL(){
     openProduct(urlProduct, true);
   }
 }
+/* ===== LIVE CHANGES: product page for products edited in the admin tool ===== */
+(function(){
+  const render = renderProduct, variants = variantsFor;
+  const KNOWN = { 'Attempt':'pvAttempt', 'Book Preference':'pvBook', 'Mode of Class':'pvMode' };
+  let fields = [];   // the drop-downs now on the page
+
+  const value = name => { const f = fields.find(x => x.name === name); const el = f && document.getElementById(f.id); return el ? el.value : ''; };
+
+  variantsFor = function(p, sel, forCard){
+    const d = p && p.custom;
+    if(!d) return variants(p, sel, forCard);
+    if(!d.columns.length) return d.price > 0 ? [liveVariant(d, d.showMrp)] : [];
+    const listed = d.rows.map(r => r.values.Attempt);
+    return d.rows.filter(r => r.price > 0 && d.columns.every(c => {
+      const want = r.values[c], got = value(c);
+      if(!want || !got) return true;
+      if(want === 'Later attempts') return listed.indexOf(got) < 0;
+      return want === got;
+    })).map(r => liveVariant(r, d.showMrp));
+  };
+
+  function build(p){
+    const d = p.custom, mode = value('Mode of Class');
+    const kept = {}; fields.forEach(f => kept[f.name] = value(f.name));
+    const list = ((d.byMode && d.byMode[mode]) || d.fields).map(f => ({ name:f.name, options:f.options.slice() }));
+    d.columns.forEach(c => {     // a price column without its own field still needs a drop-down
+      if(!list.some(f => f.name === c)) list.push({ name:c, options:[...new Set(d.rows.map(r => r.values[c]).filter(Boolean))] });
+    });
+    const allModes = d.fields.find(f => f.name === 'Mode of Class');
+    list.forEach((f, i) => { f.id = KNOWN[f.name] || ('pvLive' + i); if(f.name === 'Mode of Class' && allModes) f.options = allModes.options; });
+    fields = list;
+    productView.querySelector('.pv-selects').innerHTML = list.map(f =>
+      fieldHTML(f.id, f.name, '<select id="' + f.id + '">' + optionsHTML(f.options, 'Select') + '</select>')).join('');
+    list.forEach(f => {
+      const el = document.getElementById(f.id);
+      if(f.options.indexOf(kept[f.name]) > -1) el.value = kept[f.name];
+      else if(f.options.length === 1) el.selectedIndex = 1;
+      el.addEventListener('change', () => {
+        if(couponState){ document.getElementById('pvCouponApply').click(); }
+        if(f.name === 'Mode of Class') build(p);
+        updatePriceBlock(); updateInfoPanel();
+      });
+    });
+  }
+
+  renderProduct = function(p){
+    fields = [];
+    render(p);
+    if(!p.custom) return;
+    build(p);
+    updatePriceBlock(); updateInfoPanel();
+
+    const old = document.getElementById('pvCta');
+    const btn = old.cloneNode(true);
+    old.replaceWith(btn);
+    btn.addEventListener('click', () => {
+      if(!isLoggedIn()){ old.click(); return; }
+      const missing = fields.filter(f => !value(f.name)).map(f => f.name);
+      if(missing.length) return showToast('Please select ' + missing.join(', ') + ' first.', 'error');
+      const vs = variantsFor(p, readSel(), false), s = priceSummary(vs);
+      if(s.lo === null || s.lo === undefined) return showToast('The price of this lecture has not been announced yet.', 'error');
+      if(s.ranged) return showToast('Please choose all the options so that the exact price is known.', 'error');
+      const extra = fields.filter(f => !KNOWN[f.name] && f.name !== 'Features').map(f => f.name + ': ' + value(f.name));
+      const sel = { attempt:value('Attempt'), book:value('Book Preference'), mode:value('Mode of Class') + (extra.length ? ' (' + extra.join(', ') + ')' : ''), feature:value('Features') || undefined };
+      if(sel.feature && p.hadFeature) p.pricing = { feature:true };
+      const lines = buildCartLines(p, sel, vs[0], couponState ? couponState.finalPrice : s.lo);
+      p.pricing = null;
+      if(sel.feature) lines[0].features = sel.feature;
+      lines.forEach(l => cartItems.push(l));
+      saveCartToFirestore().then(() => { updateCartBadge(); showToast('Added to Cart', 'success'); });
+    });
+  };
+})();
+
 initCoursesFromURL();
 
 /* ---------- MBA button (unchanged behaviour) ---------- */
