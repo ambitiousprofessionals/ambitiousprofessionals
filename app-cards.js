@@ -457,6 +457,35 @@ function buildExamChooser(container, opts){
     return p;
   }
 
+  /* test series: names, prices, removed cards */
+  const ts = {}; (data.testseries || []).forEach(x => ts[x.id] = x);
+  const types = getTSTypes, make = makeTSProduct;
+  makeTSProduct = (c, l, k) => { const p = make(c, l, k); if(p && ts[p.id] && ts[p.id].title) p.title = ts[p.id].title; return p; };
+  getTSTypes = (c, l) => types(c, l).filter(t => { const x = ts['ts-' + slugify(c + ' ' + l + ' ' + t.key)]; return !(x && x.deleted); });
+  const tsPrice = getTSPriceInfo;
+  getTSPriceInfo = (p, option) => {
+    const x = ts[p.id];
+    const r = x && (x.rows || []).find(r => r.option === String(option || '') && r.price > 0);
+    return r ? { mrp:r.mrp, price:r.price, discount:Math.round((r.mrp - r.price) / r.mrp * 100) } : tsPrice(p, option);
+  };
+
+  /* coupons: only the code that was typed is asked for, so the list stays private */
+  const coupon = applyCouponToPrice;
+  applyCouponToPrice = (code, price) => {
+    const key = String(code || '').trim().toUpperCase();
+    if(key){
+      delete COUPONS[key];
+      try {
+        const x = new XMLHttpRequest();
+        x.open('GET', '/api/catalog?coupon=' + encodeURIComponent(key) + '&for=' + (/test-series/.test(location.pathname) ? 'ts' : 'lecture'), false);
+        x.send();
+        const c = x.status === 200 && JSON.parse(x.responseText).coupon;
+        if(c) COUPONS[key] = c;
+      } catch(e) {}
+    }
+    return coupon(code, price);
+  };
+
   const builtInCatalog = getCatalog, cache = {};
   getCatalog = function(course, level){
     const key = course + '|' + level;
