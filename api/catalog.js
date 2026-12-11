@@ -23,6 +23,6 @@ module.exports = async function (req, res) {
       if (d.id === 'lectures') items = d.data().items || {};
       else if (d.id.indexOf('photo-') === 0) photos[d.id.slice(6)] = d.data().data;
     });
-    res.status(200).json({ items: items, photos: photos, testseries: await setup('testseries') });
+    res.status(200).json({ items: items, photos: photos, testseries: await setup('testseries'), exams: await setup('exams') });
   } catch (e) { res.status(500).json({ error: e.message }); }
 };
