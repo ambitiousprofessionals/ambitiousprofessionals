@@ -6,7 +6,11 @@ module.exports = async function (req, res) {
   var admin = fb.get();
   if (!admin) return res.status(503).json({ error: fb.lastError() });
   try {
-    var snap = await admin.firestore().collection('published').doc('lectures').get();
-    res.status(200).json({ items: (snap.exists && snap.data().items) || {} });
+    var items = {}, photos = {};
+    (await admin.firestore().collection('published').get()).forEach(function (d) {
+      if (d.id === 'lectures') items = d.data().items || {};
+      else if (d.id.indexOf('photo-') === 0) photos[d.id.slice(6)] = d.data().data;
+    });
+    res.status(200).json({ items: items, photos: photos });
   } catch (e) { res.status(500).json({ error: e.message }); }
 };
