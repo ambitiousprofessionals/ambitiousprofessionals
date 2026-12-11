@@ -486,6 +486,14 @@ function buildExamChooser(container, opts){
     return coupon(code, price);
   };
 
+  /* attempts: months and how many to list come from the admin tool's Exams; they roll forward by themselves */
+  const attemptsFor = getAttemptsFor;
+  getAttemptsFor = (course, level, forTS) => {
+    const e = (data.exams || []).find(x => x.course === course && x.level === level);
+    if(!e || !e.months || !e.months.length) return attemptsFor(course, level, forTS);
+    return generateAttempts(e.months.map(m => MONTH_NAMES.indexOf(m)), (forTS ? e.listedTS : e.listed) || 2);
+  };
+
   const builtInCatalog = getCatalog, cache = {};
   getCatalog = function(course, level){
     const key = course + '|' + level;
