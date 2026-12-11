@@ -402,35 +402,85 @@ function buildExamChooser(container, opts){
 
 
 /* ============================================================
-   LIVE CHANGES from the admin tool: name, price, product info, delete.
+   LIVE CHANGES from the admin tool.
    If they cannot be loaded, the website shows its built-in data.
    ============================================================ */
 (function(){
-  let live = {};
+  let data = {};
   try {
     const x = new XMLHttpRequest();
     x.open('GET', '/api/catalog', false);
     x.send();
-    if(x.status === 200) live = JSON.parse(x.responseText).items || {};
+    if(x.status === 200) data = JSON.parse(x.responseText);
   } catch(e) { return; }
+  const live = data.items || {}, photos = data.photos || {};
+
+  const photoPath = facultyPhotoPath, tagHTML = lectureTagHTML, tone = getCardTone;
+  const OWN = /^(regular|fasttrack|writing|revision)$/;
+  facultyPhotoPath = (name, ext) => photos[slugify(name)] || photoPath(name, ext);
+  lectureTagHTML = p => OWN.test(p.batch) ? tagHTML(p) : '<span class="pc-lectag">' + esc(BATCH_TYPES[p.batch].label) + '<br>Lectures</span>';
+  getCardTone = (c, l, b) => {
+    if(OWN.test(b)) return tone(c, l, b);
+    let h = 0; const k = c + l + b;
+    for(let i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) % 360;
+    return ['hsl(' + h + ',60%,92%)', 'hsl(' + h + ',55%,82%)'];
+  };
+  function batchKey(label){
+    let k = Object.keys(BATCH_TYPES).find(x => BATCH_TYPES[x].label === label);
+    if(!k){ k = slugify(label); BATCH_TYPES[k] = { key:k, label:label, tag:label + ' Lectures' }; }
+    return k;
+  }
+  const money = r => ({ price:Number(r.price) || 0, mrp:Number(r.mrp) || 0, disc:Number(r.disc) || 0 });
+  /* one price (or price row) as the website understands it */
+  window.liveVariant = function(r, showMrp){
+    const m = money(r);
+    if(m.mrp > m.price && !m.disc) m.disc = Math.round((m.mrp - m.price) / m.mrp * 100);
+    if(!showMrp || !(m.disc > 0)){ m.mrp = 0; m.disc = 0; }
+    return m;
+  };
+
+  /* a product that is new, or whose choices / prices / faculty were changed */
+  function custom(id, c, old){
+    const d = c.custom;
+    const p = Object.assign({}, old || {}, {
+      id:id, category:d.category === 'Combo' ? 'combo' : 'single', course:d.course, level:d.level,
+      examLabel:getShortExamLabel(d.course, d.level), examFull:getExamLabelSafe(d.course, d.level),
+      batch:batchKey(d.sub), group:d.group || '', paperNo:d.paperNo, subjects:d.subjects, faculties:d.faculties,
+      items:d.items, title:c.title, partProducts:null, custom:d
+    });
+    p.hadFeature = !!(old && old.pricing && old.pricing.feature);
+    p.pricing = null;
+    const rows = d.columns.length ? d.rows : [d];
+    const priced = rows.filter(r => r.price > 0 && (!r.values || !r.values.Features || r.values.Features === 'Silver')).map(r => liveVariant(r, d.showMrp));
+    p.cardPrice = priceSummary(priced);
+    p.mrp = p.cardPrice.mrp; p.discount = p.cardPrice.discLo; p.price = p.cardPrice.lo;
+    return p;
+  }
 
   const builtInCatalog = getCatalog, cache = {};
   getCatalog = function(course, level){
     const key = course + '|' + level;
     if(!cache[key]){
-      cache[key] = builtInCatalog(course, level).filter(p => !(live[p.id] && live[p.id].deleted));
-      cache[key].forEach(p => {
+      const used = {};
+      const list = builtInCatalog(course, level).map(p => {
         const c = live[p.id];
-        if(!c) return;
-        if(c.title) p.title = c.title;
+        if(!c) return p;
+        used[p.id] = 1;
+        if(c.deleted) return null;
+        if(c.custom) return custom(p.id, c, p);
+        const q = Object.assign({}, p, { title:c.title || p.title });
         if(c.setPrice){
-          const mrp = c.showMrp && c.disc > 0 ? c.mrp : 0;
-          p.pricing = c.price > 0 ? { fixed:{ mrp:mrp, price:c.price, disc:mrp ? c.disc : 0 } } : null;
-          applyCardPrice(p);
+          q.pricing = c.price > 0 ? { fixed:liveVariant(c, c.showMrp) } : null;
+          applyCardPrice(q);
         }
-        p.liveInfo = c.info;
-        p.liveInfoByMode = c.infoByMode;
+        return q;
+      }).filter(Boolean);
+      Object.keys(live).forEach(id => {
+        const c = live[id], d = c.custom;
+        if(!used[id] && !c.deleted && d && d.isNew && d.course === course && d.level === level) list.push(custom(id, c));
       });
+      list.forEach(p => { const c = live[p.id]; if(c){ p.liveInfo = c.info; p.liveInfoByMode = c.infoByMode; } });
+      cache[key] = list;
     }
     return cache[key];
   };
@@ -438,6 +488,7 @@ function buildExamChooser(container, opts){
   const builtInInfo = productInfoTableHTML;
   productInfoTableHTML = function(p, sel){
     const rows = (sel && p.liveInfoByMode && p.liveInfoByMode[sel.mode]) || p.liveInfo;
-    return rows && rows.length ? infoTableHTML(rows.map(r => [r.name, r.value || '---'])) : builtInInfo(p, sel);
+    if(rows && rows.length) return infoTableHTML(rows.map(r => [r.name, r.value || '---']));
+    return p.custom && p.custom.isNew ? infoTableHTML([['Details', '---']]) : builtInInfo(p, sel);
   };
 })();
