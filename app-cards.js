@@ -399,3 +399,45 @@ function buildExamChooser(container, opts){
   });
   backBtn.addEventListener('click', reset);
 }
+
+
+/* ============================================================
+   LIVE CHANGES from the admin tool: name, price, product info, delete.
+   If they cannot be loaded, the website shows its built-in data.
+   ============================================================ */
+(function(){
+  let live = {};
+  try {
+    const x = new XMLHttpRequest();
+    x.open('GET', '/api/catalog', false);
+    x.send();
+    if(x.status === 200) live = JSON.parse(x.responseText).items || {};
+  } catch(e) { return; }
+
+  const builtInCatalog = getCatalog, cache = {};
+  getCatalog = function(course, level){
+    const key = course + '|' + level;
+    if(!cache[key]){
+      cache[key] = builtInCatalog(course, level).filter(p => !(live[p.id] && live[p.id].deleted));
+      cache[key].forEach(p => {
+        const c = live[p.id];
+        if(!c) return;
+        if(c.title) p.title = c.title;
+        if(c.setPrice){
+          const mrp = c.showMrp && c.disc > 0 ? c.mrp : 0;
+          p.pricing = c.price > 0 ? { fixed:{ mrp:mrp, price:c.price, disc:mrp ? c.disc : 0 } } : null;
+          applyCardPrice(p);
+        }
+        p.liveInfo = c.info;
+        p.liveInfoByMode = c.infoByMode;
+      });
+    }
+    return cache[key];
+  };
+
+  const builtInInfo = productInfoTableHTML;
+  productInfoTableHTML = function(p, sel){
+    const rows = (sel && p.liveInfoByMode && p.liveInfoByMode[sel.mode]) || p.liveInfo;
+    return rows && rows.length ? infoTableHTML(rows.map(r => [r.name, r.value || '---'])) : builtInInfo(p, sel);
+  };
+})();
