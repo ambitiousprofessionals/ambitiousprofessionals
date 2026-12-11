@@ -821,7 +821,11 @@ function initCoursesFromURL(){
     return d.rows.filter(r => r.price > 0 && d.columns.every(c => {
       const want = r.values[c], got = value(c);
       if(!want || !got) return true;
-      if(want === 'Later attempts') return listed.indexOf(got) < 0;
+      if(c === 'Attempt'){     // matched by position, so prices keep working after an attempt has passed
+        const f = fields.find(x => x.name === c), i = f.saved.indexOf(want), j = f.options.indexOf(got);
+        if(i > -1) return i === j;
+        if(want === 'Later attempts') return !listed.some(a => f.saved.indexOf(a) === j);
+      }
       return want === got;
     })).map(r => liveVariant(r, d.showMrp));
   };
@@ -835,6 +839,19 @@ function initCoursesFromURL(){
     });
     const allModes = d.fields.find(f => f.name === 'Mode of Class');
     list.forEach((f, i) => { f.id = KNOWN[f.name] || ('pvLive' + i); if(f.name === 'Mode of Class' && allModes) f.options = allModes.options; });
+    list.forEach(f => {
+      if(f.name !== 'Attempt') return;
+      f.saved = f.options.slice();
+      const now = new Date();
+      const ahead = f.saved.filter(a => {
+        const [m, y] = a.split(' ');
+        return !(Number(y) < now.getFullYear() || (Number(y) === now.getFullYear() && MONTH_NAMES.indexOf(m) <= now.getMonth()));
+      });
+      if(ahead.length < f.saved.length){
+        getAttemptsFor(d.course, d.level).forEach(a => { if(ahead.length < f.saved.length && ahead.indexOf(a) < 0) ahead.push(a); });
+        f.options = ahead;
+      }
+    });
     fields = list;
     productView.querySelector('.pv-selects').innerHTML = list.map(f =>
       fieldHTML(f.id, f.name, '<select id="' + f.id + '">' + optionsHTML(f.options, 'Select') + '</select>')).join('');
