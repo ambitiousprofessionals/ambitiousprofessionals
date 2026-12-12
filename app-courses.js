@@ -898,6 +898,7 @@ function initCoursesFromURL(){
   }
 
   renderProduct = function(p){
+    window.AP_PRODUCT_ID = p.id;
     fields = [];
     render(p);
     if(!p.custom){          // Mode of Class is always the first choice
