@@ -103,19 +103,12 @@ async function handler(req, res) {
       var studentId = await fdb.runTransaction(async function (tx) {
         var mine = await tx.get(fdb.collection('users').doc(who.uid));
         if (mine.exists && mine.data().studentId) return String(mine.data().studentId);          // already has one
-        var saved = await tx.get(mapRef);
-        var keep = saved.exists ? String(saved.data().studentId || '') : '';
-        if (keep) {
-          // only hand it back if no OTHER live account is using it right now
-          var inUse = await tx.get(fdb.collection('users').where('studentId', '==', keep).limit(2));
-          var usedByOther = inUse.docs.some(function (d) { return d.id !== who.uid; });
-          if (!usedByOther) return keep;
-        }
         var c = await tx.get(counterRef);
-        var next = (c.exists ? (c.data().lastNumber || 0) : 0) + 1;
+        var top = await tx.get(fdb.collection('users').where('studentId', '>=', 'AP' + yy).where('studentId', '<', 'AP' + yy + '~').orderBy('studentId', 'desc').limit(1));
+        var topNumber = top.empty ? 0 : (parseInt(String(top.docs[0].data().studentId).slice(4), 10) || 0);
+        var next = Math.max(c.exists ? (c.data().lastNumber || 0) : 0, topNumber) + 1;     // continues after the highest ID in use
         var fresh = 'AP' + yy + String(next).padStart(4, '0');
         tx.set(counterRef, { lastNumber: next }, { merge: true });
-        tx.set(mapRef, { studentId: fresh, updatedAt: A.firestore.FieldValue.serverTimestamp() });
         return fresh;
       });
       return res.status(200).json({ ok: true, studentId: studentId });
