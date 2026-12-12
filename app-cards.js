@@ -242,7 +242,7 @@ function productLanguage(p){
 function multiline(s){ return esc(s).replace(/\n/g, '<br>'); }
 function infoTableHTML(rows){
   return '<table class="pv-table"><tbody>' +
-    rows.map(r => '<tr><th scope="row">' + esc(r[0]) + '</th><td>' + multiline(r[1] === undefined || r[1] === '' ? '---' : r[1]) + '</td></tr>').join('') +
+    rows.map(r => '<tr' + (/system requirement/i.test(r[0]) ? ' class="pv-tall"' : '') + '><th scope="row">' + esc(r[0]) + '</th><td>' + multiline(r[1] === undefined || r[1] === '' ? '---' : r[1]) + '</td></tr>').join('') +
   '</tbody></table>';
 }
 
@@ -500,8 +500,9 @@ function buildExamChooser(container, opts){
   const attemptsFor = getAttemptsFor;
   getAttemptsFor = (course, level, forTS) => {
     const e = (data.exams || []).find(x => x.course === course && x.level === level);
-    if(!e || !e.months || !e.months.length) return attemptsFor(course, level, forTS);
-    return generateAttempts(e.months.map(m => MONTH_NAMES.indexOf(m)), (forTS ? e.listedTS : e.listed) || 2);
+    const n = e && (forTS ? e.listedTS : e.listed);
+    if(!e || !e.months || !e.months.length || !(n > 0)) return attemptsFor(course, level, forTS);
+    return generateAttempts(e.months.map(m => MONTH_NAMES.indexOf(m)), n);
   };
 
   const builtInCatalog = getCatalog, cache = {};
@@ -526,7 +527,7 @@ function buildExamChooser(container, opts){
         const c = live[id], d = c.custom;
         if(!used[id] && !c.deleted && d && d.isNew && d.course === course && d.level === level) list.push(custom(id, c));
       });
-      list.forEach(p => { const c = live[p.id]; if(c){ p.liveInfo = c.info; p.liveInfoByMode = c.infoByMode; } });
+      list.forEach(p => { const c = live[p.id]; if(c){ p.liveInfo = c.info; p.liveInfoByMode = c.infoByMode; p.liveCombo = c.comboInfo; } });
       cache[key] = list;
     }
     return cache[key];
@@ -534,6 +535,8 @@ function buildExamChooser(container, opts){
 
   const builtInInfo = productInfoTableHTML;
   productInfoTableHTML = function(p, sel){
+    const cs = p.liveCombo && (p.liveCombo[(sel && sel.mode) || ''] || p.liveCombo['']);
+    if(cs && cs.length) return cs.map(t => '<h4 class="pv-part-h">' + esc(t.title) + '<span>' + esc(t.sub) + '</span></h4>' + infoTableHTML(t.rows.map(r => [r.name, r.value || '---']))).join('');
     const rows = (sel && p.liveInfoByMode && p.liveInfoByMode[sel.mode]) || p.liveInfo;
     if(rows && rows.length) return infoTableHTML(rows.map(r => [r.name, r.value || '---']));
     return p.custom && p.custom.isNew ? infoTableHTML([['Details', '---']]) : builtInInfo(p, sel);
