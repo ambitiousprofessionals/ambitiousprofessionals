@@ -417,7 +417,8 @@ function buildExamChooser(container, opts){
 
   const photoPath = facultyPhotoPath, tagHTML = lectureTagHTML, tone = getCardTone;
   const OWN = /^(regular|fasttrack|writing|revision)$/;
-  facultyPhotoPath = (name, ext) => photos[slugify(name)] || photoPath(name, ext);
+  const photoV = data.photoV || {};
+  facultyPhotoPath = (name, ext) => photoV[slugify(name)] ? '/api/catalog?photo=' + slugify(name) + '&v=' + photoV[slugify(name)] : photoPath(name, ext);
   lectureTagHTML = p => OWN.test(p.batch) ? tagHTML(p) : '<span class="pc-lectag">' + esc(BATCH_TYPES[p.batch].label) + '<br>Lectures</span>';
   getCardTone = (c, l, b) => {
     if(OWN.test(b)) return tone(c, l, b);
@@ -464,7 +465,7 @@ function buildExamChooser(container, opts){
   /* a new series has a key like "group~sprint": the part before ~ says how it behaves (group / subject / all) */
   makeTSProduct = (c, l, k) => {
     const cut = String(k).indexOf('~');
-    if(cut < 0){ const p = make(c, l, k); if(p && ts[p.id] && ts[p.id].title) p.title = ts[p.id].title; return p; }
+    if(cut < 0){ const p = make(c, l, k); if(p && ts[p.id]){ if(ts[p.id].title) p.title = ts[p.id].title; if(ts[p.id].seriesName) p.seriesName = ts[p.id].seriesName; } return p; }
     const x = extra(c, l).find(y => y.custom.base + '~' + y.custom.slug === k);
     const p = x && make(c, l, k.slice(0, cut));
     return p ? Object.assign(p, { id:x.id, typeKey:k, baseType:k.slice(0, cut), seriesName:x.custom.name, title:x.title }) : null;
@@ -558,11 +559,16 @@ function buildExamChooser(container, opts){
       document.body.appendChild(d); setTimeout(() => d.remove(), 1700);
     }
   };
-  const liveCoupons = id => (((live[id] || {}).coupons) || ((ts[id] || {}).coupons) || []).filter(k => pub[k]);
+  const liveCoupons = id => {
+    const c = live[id] || ts[id] || {}, m = (document.getElementById('pvMode') || {}).value;
+    return ((c.couponsByMode && m) ? (c.couponsByMode[m] || []) : (c.coupons || [])).filter(k => pub[k]);
+  };
   function showCoupons(){
     const toggle = document.getElementById('pvCouponToggle') || document.getElementById('tsCouponToggle');
-    if(!toggle || document.getElementById('apPubCoupons')) return;
-    const codes = liveCoupons(window.AP_PRODUCT_ID);
+    if(!toggle) return;
+    const codes = liveCoupons(window.AP_PRODUCT_ID), here = document.getElementById('apPubCoupons');
+    if(here && here.dataset.key === codes.join()) return;
+    if(here) here.remove();
     if(!codes.length) return;
     if(!document.getElementById('apPcCss')){
       const st = document.createElement('style'); st.id = 'apPcCss';
@@ -574,7 +580,7 @@ function buildExamChooser(container, opts){
         '@media(max-width:700px){#apPubCoupons{max-width:none}}';
       document.head.appendChild(st);
     }
-    const box = document.createElement('div'); box.id = 'apPubCoupons';
+    const box = document.createElement('div'); box.id = 'apPubCoupons'; box.dataset.key = codes.join();
     box.innerHTML = codes.map(k => '<div class="ap-pc"><span>Apply the coupon code <b>' + esc(k) + '</b> to get ' + (pub[k].type === 'percent' ? pub[k].value + '% off' : formatRupees(pub[k].value) + ' off') + '</span>' +
       '<button type="button" data-ap-code="' + esc(k) + '">Apply</button></div>').join('');
     toggle.parentElement.parentElement.insertBefore(box, toggle.parentElement);
