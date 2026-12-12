@@ -5,6 +5,16 @@ module.exports = async function (req, res) {
   res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=30');
   var admin = fb.get();
   if (!admin) return res.status(503).json({ error: fb.lastError() });
+  if (req.query && req.query.photo) {     // an uploaded faculty photo, served as a picture so pages stay light
+    try {
+      var snap = await admin.firestore().collection('publishedPhotos').doc(String(req.query.photo).replace(/[^a-z0-9-]/g, '')).get();
+      var m = snap.exists && /^data:(image\/[a-z+]+);base64,(.*)$/.exec(String(snap.data().data || ''));
+      if (!m) return res.status(404).end();
+      res.setHeader('Content-Type', m[1]);
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      return res.status(200).send(Buffer.from(m[2], 'base64'));
+    } catch (e) { return res.status(500).end(); }
+  }
   try {
     var db = admin.firestore();
     var setup = async function (name) { var s = await db.collection('setup').doc(name).get(); return (s.exists && s.data().items) || []; };
@@ -23,12 +33,11 @@ module.exports = async function (req, res) {
       })[0];
       return res.status(200).json({ coupon: c ? { type: c.type === 'Percentage (%)' ? 'percent' : 'flat', value: c.value } : null });
     }
-    var items = {}, photos = {};
-    (await admin.firestore().collection('published').get()).forEach(function (d) {
-      if (d.id === 'lectures') items = d.data().items || {};
-      else if (d.id.indexOf('photo-') === 0) photos[d.id.slice(6)] = d.data().data;
-    });
-    res.status(200).json({ items: items, photos: photos, testseries: await setup('testseries'), exams: await setup('exams'),
+    var items = {}, photoV = {};
+    var live = await db.collection('published').doc('lectures').get();
+    if (live.exists) items = live.data().items || {};
+    (await db.collection('publishedPhotos').select().get()).forEach(function (d) { photoV[d.id] = d.updateTime.toMillis(); });
+    res.status(200).json({ items: items, photoV: photoV, testseries: await setup('testseries'), exams: await setup('exams'),
       publicCoupons: (await setup('coupons')).filter(function (x) { return x.ctype === 'Public' && x.active !== 'No' && (!x.expiry || x.expiry >= new Date(Date.now() + 19800000).toISOString().slice(0, 10)); })
         .reduce(function (m, x) { m[x.name] = { type: x.type === 'Percentage (%)' ? 'percent' : 'flat', value: x.value }; return m; }, {}) });
   } catch (e) { res.status(500).json({ error: e.message }); }
