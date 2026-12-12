@@ -561,11 +561,19 @@ function buildExamChooser(container, opts){
     if(!toggle || document.getElementById('apPubCoupons')) return;
     const codes = liveCoupons(window.AP_PRODUCT_ID);
     if(!codes.length) return;
+    if(!document.getElementById('apPcCss')){
+      const st = document.createElement('style'); st.id = 'apPcCss';
+      st.textContent = '#apPubCoupons{display:grid;gap:8px;max-width:560px;margin:0 0 10px}' +
+        '.ap-pc{display:grid;grid-template-columns:1fr auto;align-items:stretch;border:1.5px solid var(--line);border-radius:10px;overflow:hidden;background:var(--off);color:var(--black);font-size:13.5px}' +
+        '.ap-pc > span{padding:10px 14px;line-height:1.4}.ap-pc > span b{color:var(--red)}' +
+        '.ap-pc > button{padding:0 22px;background:transparent;color:var(--red);border:0;border-left:1.5px solid var(--line);border-radius:0;font:700 13.5px var(--body);cursor:pointer}' +
+        '.ap-pc > button:hover{background:var(--band);color:var(--band-text)}' +
+        '@media(max-width:700px){#apPubCoupons{max-width:none}}';
+      document.head.appendChild(st);
+    }
     const box = document.createElement('div'); box.id = 'apPubCoupons';
-    box.style.cssText = 'margin:10px 0;display:grid;gap:8px;';
-    box.innerHTML = codes.map(k => '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px dashed #AE1029;border-radius:8px;padding:8px 12px;background:#FBF9F5;font-size:13.5px;">' +
-      '<span>Apply the coupon code <b>' + esc(k) + '</b> to get ' + (pub[k].type === 'percent' ? pub[k].value + '% off' : formatRupees(pub[k].value) + ' off') + '</span>' +
-      '<button type="button" class="pv-coupon-apply" data-ap-code="' + esc(k) + '">Apply</button></div>').join('');
+    box.innerHTML = codes.map(k => '<div class="ap-pc"><span>Apply the coupon code <b>' + esc(k) + '</b> to get ' + (pub[k].type === 'percent' ? pub[k].value + '% off' : formatRupees(pub[k].value) + ' off') + '</span>' +
+      '<button type="button" data-ap-code="' + esc(k) + '">Apply</button></div>').join('');
     toggle.parentElement.parentElement.insertBefore(box, toggle.parentElement);
   }
   document.addEventListener('click', e => {
