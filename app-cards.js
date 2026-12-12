@@ -209,7 +209,7 @@ function tsPosterHTML(p){
       '<div class="pc-left">' +
         '<div class="pc-badge">' + esc(p.examLabel) + '</div>' +
         '<div class="pc-tagline">TEST SERIES</div>' +
-        '<div class="pc-subject">' + esc(AMBITION_SERIES_NAME) + '</div>' +
+        '<div class="pc-subject">' + esc(p.seriesName || AMBITION_SERIES_NAME) + '</div>' +
       '</div>' +
       '<span class="pc-lectag">' + esc(p.typeLabel) + '</span>' +
     '</div>' +
@@ -460,8 +460,17 @@ function buildExamChooser(container, opts){
   /* test series: names, prices, removed cards */
   const ts = {}; (data.testseries || []).forEach(x => ts[x.id] = x);
   const types = getTSTypes, make = makeTSProduct;
-  makeTSProduct = (c, l, k) => { const p = make(c, l, k); if(p && ts[p.id] && ts[p.id].title) p.title = ts[p.id].title; return p; };
-  getTSTypes = (c, l) => types(c, l).filter(t => { const x = ts['ts-' + slugify(c + ' ' + l + ' ' + t.key)]; return !(x && x.deleted); });
+  const extra = (c, l) => (data.testseries || []).filter(x => x.custom && !x.deleted && x.custom.course === c && x.custom.level === l);
+  /* a new series has a key like "group~sprint": the part before ~ says how it behaves (group / subject / all) */
+  makeTSProduct = (c, l, k) => {
+    const cut = String(k).indexOf('~');
+    if(cut < 0){ const p = make(c, l, k); if(p && ts[p.id] && ts[p.id].title) p.title = ts[p.id].title; return p; }
+    const x = extra(c, l).find(y => y.custom.base + '~' + y.custom.slug === k);
+    const p = x && make(c, l, k.slice(0, cut));
+    return p ? Object.assign(p, { id:x.id, typeKey:k, baseType:k.slice(0, cut), seriesName:x.custom.name, title:x.title }) : null;
+  };
+  getTSTypes = (c, l) => types(c, l).filter(t => { const x = ts['ts-' + slugify(c + ' ' + l + ' ' + t.key)]; return !(x && x.deleted); })
+    .concat(extra(c, l).map(x => ({ key:x.custom.base + '~' + x.custom.slug, label:x.custom.label })));
   const tsPrice = getTSPriceInfo;
   getTSPriceInfo = (p, option) => {
     window.AP_PRODUCT_ID = p.id;
