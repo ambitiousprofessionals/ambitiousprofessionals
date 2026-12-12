@@ -1708,3 +1708,6 @@ html.theme-fading *, html.theme-fading *::before, html.theme-fading *::after{
 @media(max-width:700px){
   .app-bar-inner{flex-direction:column;text-align:center;padding:24px 20px;border-left-width:1px;border-top:4px solid var(--red);}
 }
+
+/* System Requirement row of the product info table: 4 times the usual height */
+.pv-table tr.pv-tall > *{height:176px;vertical-align:top;}
