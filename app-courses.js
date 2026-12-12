@@ -833,7 +833,7 @@ function initCoursesFromURL(){
   /* the free product that belongs to the chosen options */
   function giveFree(p, groupId, sel){
     const d = p.custom.free;
-    if(!d) return [];
+    if(!d || (d.same && (d.same[value('Mode of Class')] || d.same['']))) return [];
     const at = fields.find(x => x.name === 'Attempt');
     const hits = d.rows.filter(r => d.columns.every(c => {
       const want = r.values[c], got = value(c);
@@ -926,7 +926,8 @@ function initCoursesFromURL(){
       if(s.ranged) return showToast('Please choose all the options so that the exact price is known.', 'error');
       const extra = fields.filter(f => !KNOWN[f.name] && f.name !== 'Features').map(f => f.name + ': ' + value(f.name));
       const sel = { attempt:value('Attempt'), book:value('Book Preference'), mode:value('Mode of Class') + (extra.length ? ' (' + extra.join(', ') + ')' : ''), feature:value('Features') || undefined };
-      if(sel.feature && p.hadFeature && !p.custom.free) p.pricing = { feature:true };
+      const fr = p.custom.free, sameFree = !fr || (fr.same && (fr.same[value('Mode of Class')] || fr.same['']));
+      if(sel.feature && p.hadFeature && sameFree) p.pricing = { feature:true };
       const lines = buildCartLines(p, sel, vs[0], couponState ? couponState.finalPrice : s.lo);
       p.pricing = null;
       if(sel.feature) lines[0].features = sel.feature;
