@@ -1710,4 +1710,4 @@ html.theme-fading *, html.theme-fading *::before, html.theme-fading *::after{
 }
 
 /* System Requirement row of the product info table: 4 times the usual height */
-.pv-table tr.pv-tall > *{height:176px;vertical-align:top;}
+.pv-table tr.pv-tall > th,.pv-table tr.pv-tall > td{height:176px !important;vertical-align:top !important;}
