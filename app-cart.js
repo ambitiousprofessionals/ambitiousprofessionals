@@ -117,8 +117,8 @@ function cpDescribe(g){
     const p = cpTSProduct(it);
     const title = p ? p.title : ((it.examToAppear || '') + ' – ' + (it.testSeriesType || 'Test Series'));
     let text = title + ' for the attempt ' + (it.attempt || '');
-    if(p && p.typeKey === 'group') text += ' (' + (it.attemptingFor || '') + ')';
-    else if(p && p.typeKey === 'subject') text += ' (' + (it.attemptingFor || '') + ')';
+    if(p && (p.baseType || p.typeKey) === 'group') text += ' (' + (it.attemptingFor || '') + ')';
+    else if(p && (p.baseType || p.typeKey) === 'subject') text += ' (' + (it.attemptingFor || '') + ')';
     return text;
   }
   return 'Free Counselling Request' + (it.examOrCourse ? (' – ' + it.examOrCourse) : '');
@@ -229,9 +229,9 @@ function cpDetailHTML(g){
   if(g.kind === 'ts'){
     const p = cpTSProduct(it);
     let fields = cpStaticField('For the Attempt', esc(it.attempt));
-    if(p && p.typeKey === 'group'){
+    if(p && (p.baseType || p.typeKey) === 'group'){
       fields += cpStaticField('Group', esc(it.attemptingFor));
-    } else if(p && p.typeKey === 'subject'){
+    } else if(p && (p.baseType || p.typeKey) === 'subject'){
       const m = String(it.attemptingFor || '').match(/^Any\s+(\d+)/i);
       const names = (it.subjects && it.subjects.length) ? it.subjects : String(it.attemptingFor || '').replace(/^[^:]*:\s*/, '').split(/,\s*/);
       fields += cpStaticField('Number of Subjects', esc(m ? ('Any ' + m[1]) : ''));
