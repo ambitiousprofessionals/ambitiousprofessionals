@@ -835,24 +835,29 @@ function initCoursesFromURL(){
     const d = p.custom.free;
     if(!d) return [];
     const at = fields.find(x => x.name === 'Attempt');
-    const row = d.rows.find(r => d.columns.every(c => {
+    const hits = d.rows.filter(r => d.columns.every(c => {
       const want = r.values[c], got = value(c);
       if(!want || !got) return true;
       if(c === 'Attempt' && at) return at.saved.indexOf(want) === at.options.indexOf(got);
       return want === got;
     }));
-    const ft = row && getCatalog(p.course, p.level).find(x => x.id === row.product);
-    if(!ft) return [];
     const out = [];
-    ft.items.forEach((it, i) => {
-      const line = {
-        kind:'classPaper', course:ft.course, level:ft.level, paperNo:it.paperNo, paperName:it.paperName, faculty:it.faculty,
-        attempt:sel.attempt, typeOfClass:BATCH_TYPES[ft.batch].label, bookPreference:sel.book, modeOfClass:sel.mode,
-        productId:ft.id, groupId:groupId + 'f', bundleParent:groupId, freeWith:'this lecture'
-      };
-      if(it.institute) line.institute = it.institute;
-      if(i === 0){ line.mrp = null; line.discount = 0; line.price = 0; line.coupon = ''; line.couponOff = 0; }
-      out.push(line);
+    hits.forEach((row, k) => {
+      const ft = getCatalog(p.course, p.level).find(x => x.id === row.product);
+      if(!ft) return;
+      const fast = ft.batch === 'fasttrack';
+      const idx = at ? at.options.indexOf(sel.attempt) : 0;
+      const attempt = fast && at ? (idx > 0 ? at.options[idx - 1] : at.options[0]) : sel.attempt;   // a Fast-track gift is for the previous attempt
+      ft.items.forEach((it, i) => {
+        const line = {
+          kind:'classPaper', course:ft.course, level:ft.level, paperNo:it.paperNo, paperName:it.paperName, faculty:it.faculty,
+          attempt:attempt, typeOfClass:BATCH_TYPES[ft.batch].label, bookPreference:sel.book, modeOfClass:fast ? FASTTRACK_MODES[0] : sel.mode,
+          productId:ft.id, groupId:groupId + 'f' + k, bundleParent:groupId, freeWith:row.values.Features || 'this lecture'
+        };
+        if(it.institute) line.institute = it.institute;
+        if(i === 0){ line.mrp = null; line.discount = 0; line.price = 0; line.coupon = ''; line.couponOff = 0; }
+        out.push(line);
+      });
     });
     return out;
   }
@@ -921,7 +926,7 @@ function initCoursesFromURL(){
       if(s.ranged) return showToast('Please choose all the options so that the exact price is known.', 'error');
       const extra = fields.filter(f => !KNOWN[f.name] && f.name !== 'Features').map(f => f.name + ': ' + value(f.name));
       const sel = { attempt:value('Attempt'), book:value('Book Preference'), mode:value('Mode of Class') + (extra.length ? ' (' + extra.join(', ') + ')' : ''), feature:value('Features') || undefined };
-      if(sel.feature && p.hadFeature) p.pricing = { feature:true };
+      if(sel.feature && p.hadFeature && !p.custom.free) p.pricing = { feature:true };
       const lines = buildCartLines(p, sel, vs[0], couponState ? couponState.finalPrice : s.lo);
       p.pricing = null;
       if(sel.feature) lines[0].features = sel.feature;
