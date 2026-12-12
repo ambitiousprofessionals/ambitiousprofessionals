@@ -464,6 +464,7 @@ function buildExamChooser(container, opts){
   getTSTypes = (c, l) => types(c, l).filter(t => { const x = ts['ts-' + slugify(c + ' ' + l + ' ' + t.key)]; return !(x && x.deleted); });
   const tsPrice = getTSPriceInfo;
   getTSPriceInfo = (p, option) => {
+    window.AP_PRODUCT_ID = p.id;
     const x = ts[p.id];
     const r = x && (x.rows || []).find(r => r.option === String(option || '') && r.price > 0);
     return r ? { mrp:r.mrp, price:r.price, discount:Math.round((r.mrp - r.price) / r.mrp * 100) } : tsPrice(p, option);
@@ -477,7 +478,7 @@ function buildExamChooser(container, opts){
       delete COUPONS[key];
       try {
         const x = new XMLHttpRequest();
-        x.open('GET', '/api/catalog?coupon=' + encodeURIComponent(key) + '&for=' + (/test-series/.test(location.pathname) ? 'ts' : 'lecture'), false);
+        x.open('GET', '/api/catalog?coupon=' + encodeURIComponent(key) + '&p=' + encodeURIComponent(window.AP_PRODUCT_ID || '') + '&for=' + (/test-series/.test(location.pathname) ? 'ts' : 'lecture'), false);
         x.send();
         const c = x.status === 200 && JSON.parse(x.responseText).coupon;
         if(c) COUPONS[key] = c;
@@ -528,4 +529,49 @@ function buildExamChooser(container, opts){
     if(rows && rows.length) return infoTableHTML(rows.map(r => [r.name, r.value || '---']));
     return p.custom && p.custom.isNew ? infoTableHTML([['Details', '---']]) : builtInInfo(p, sel);
   };
+  /* public coupons of this product, shown on its page with an Apply button */
+  const pub = data.publicCoupons || {};
+  const celebrate = () => {
+    if(!document.getElementById('apConfettiCss')){
+      const st = document.createElement('style'); st.id = 'apConfettiCss';
+      st.textContent = '.ap-conf{position:fixed;top:40%;left:50%;width:9px;height:14px;z-index:99999;pointer-events:none;animation:apConf 1.6s ease-out forwards}' +
+        '@keyframes apConf{to{transform:translate(var(--x),var(--y)) rotate(var(--r));opacity:0}}';
+      document.head.appendChild(st);
+    }
+    const colors = ['#AE1029', '#F4C430', '#2B8A3E', '#1C7ED6', '#E8590C'];
+    for(let i = 0; i < 40; i++){
+      const d = document.createElement('i'); d.className = 'ap-conf';
+      d.style.background = colors[i % colors.length];
+      d.style.setProperty('--x', (Math.random() * 600 - 300) + 'px'); d.style.setProperty('--y', (Math.random() * 500 - 150) + 'px'); d.style.setProperty('--r', (Math.random() * 720) + 'deg');
+      document.body.appendChild(d); setTimeout(() => d.remove(), 1700);
+    }
+  };
+  const liveCoupons = id => (((live[id] || {}).coupons) || ((ts[id] || {}).coupons) || []).filter(k => pub[k]);
+  function showCoupons(){
+    const toggle = document.getElementById('pvCouponToggle') || document.getElementById('tsCouponToggle');
+    if(!toggle || document.getElementById('apPubCoupons')) return;
+    const codes = liveCoupons(window.AP_PRODUCT_ID);
+    if(!codes.length) return;
+    const box = document.createElement('div'); box.id = 'apPubCoupons';
+    box.style.cssText = 'margin:10px 0;display:grid;gap:8px;';
+    box.innerHTML = codes.map(k => '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px dashed #AE1029;border-radius:8px;padding:8px 12px;background:#FBF9F5;font-size:13.5px;">' +
+      '<span>Apply the coupon code <b>' + esc(k) + '</b> to get ' + (pub[k].type === 'percent' ? pub[k].value + '% off' : formatRupees(pub[k].value) + ' off') + '</span>' +
+      '<button type="button" class="pv-coupon-apply" data-ap-code="' + esc(k) + '">Apply</button></div>').join('');
+    toggle.parentElement.parentElement.insertBefore(box, toggle.parentElement);
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-ap-code]');
+    if(b){
+      const lec = !!document.getElementById('pvCouponToggle');
+      const input = document.getElementById(lec ? 'pvCouponInput' : 'tsCouponInput'), apply = document.getElementById(lec ? 'pvCouponApply' : 'tsCouponApply');
+      if(apply.textContent.trim() === 'Remove') apply.click();   // switch from another code
+      document.getElementById(lec ? 'pvCouponBox' : 'tsCouponBox').classList.remove('hidden');
+      input.disabled = false; input.value = b.dataset.apCode;
+      apply.click();
+    }
+    const a = e.target.closest && e.target.closest('#pvCouponApply, #tsCouponApply');
+    if(a) setTimeout(() => { if(a.textContent.trim() === 'Remove') celebrate(); }, 0);
+  });
+  const watch = () => new MutationObserver(showCoupons).observe(document.body, { childList:true, subtree:true });
+  if(document.body) watch(); else document.addEventListener('DOMContentLoaded', watch);
 })();
