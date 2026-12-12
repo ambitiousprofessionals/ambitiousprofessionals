@@ -834,8 +834,11 @@ function initCoursesFromURL(){
     const d = p.custom, mode = value('Mode of Class');
     const kept = {}; fields.forEach(f => kept[f.name] = value(f.name));
     const list = ((d.byMode && d.byMode[mode]) || d.fields).map(f => ({ name:f.name, options:f.options.slice() }));
+    const split = Object.keys(d.byMode || {}).length > 0;
     d.columns.forEach(c => {     // a price column without its own field still needs a drop-down
-      if(!list.some(f => f.name === c)) list.push({ name:c, options:[...new Set(d.rows.map(r => r.values[c]).filter(Boolean))] });
+      if(list.some(f => f.name === c) || (split && !mode)) return;
+      const options = [...new Set(d.rows.filter(r => !mode || !r.values['Mode of Class'] || r.values['Mode of Class'] === mode).map(r => r.values[c]).filter(Boolean))];
+      if(options.length) list.push({ name:c, options:options });
     });
     const allModes = d.fields.find(f => f.name === 'Mode of Class');
     list.forEach((f, i) => { f.id = KNOWN[f.name] || ('pvLive' + i); if(f.name === 'Mode of Class' && allModes) f.options = allModes.options; });
@@ -870,7 +873,11 @@ function initCoursesFromURL(){
   renderProduct = function(p){
     fields = [];
     render(p);
-    if(!p.custom) return;
+    if(!p.custom){          // Mode of Class is always the first choice
+      const m = document.getElementById('pvMode'), holder = productView.querySelector('.pv-selects');
+      if(m && holder){ let node = m; while(node.parentElement && node.parentElement !== holder) node = node.parentElement; if(node.parentElement === holder) holder.prepend(node); }
+      return;
+    }
     build(p);
     updatePriceBlock(); updateInfoPanel();
 
