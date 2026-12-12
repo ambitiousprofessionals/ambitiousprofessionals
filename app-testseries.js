@@ -26,12 +26,12 @@ const TS_HINTS = {
 };
 
 function tsCardHTML(p){
-  return '<article class="pc ts-card" data-type="' + esc(p.typeKey) + '" tabindex="0" role="link" aria-label="' + esc(p.title) + '">' +
+  return '<article class="pc ts-card" data-type="' + esc((p.baseType || p.typeKey)) + '" tabindex="0" role="link" aria-label="' + esc(p.title) + '">' +
     tsPosterHTML(p) +
     '<div class="pc-strip pc-strip-ts">' +
       '<h3 class="pc-title">' + esc(p.title) + '</h3>' +
       '<div class="pc-sep"></div>' +
-      '<div class="pc-hint">' + esc(TS_HINTS[p.typeKey] || '') + ' <span aria-hidden="true">→</span></div>' +
+      '<div class="pc-hint">' + esc(TS_HINTS[(p.baseType || p.typeKey)] || '') + ' <span aria-hidden="true">→</span></div>' +
     '</div>' +
   '</article>';
 }
@@ -120,10 +120,10 @@ function renderProduct(p){
   const attempts = getAttemptsFor(p.course, p.level, true).map(a => ({ value:a, label:a }));
   const subjects = getTSSubjects(p.course, p.level);
   let extra = '';
-  if(p.typeKey === 'group'){
+  if((p.baseType || p.typeKey) === 'group'){
     extra = '<div class="pv-field"><label for="tsGroup">Group</label><select id="tsGroup">' +
       optionsHTML(['Group 1', 'Group 2', 'Both Groups'].map(g => ({ value:g, label:g })), 'Select group') + '</select></div>';
-  } else if(p.typeKey === 'subject'){
+  } else if((p.baseType || p.typeKey) === 'subject'){
     const counts = [];
     for(let i = 1; i < subjects.length; i++) counts.push({ value:String(i), label:'Any ' + i });
     extra =
@@ -164,8 +164,8 @@ function renderProduct(p){
 }
 
 function currentOption(p){
-  if(p.typeKey === 'group'){ const g = document.getElementById('tsGroup'); return g ? g.value : ''; }
-  if(p.typeKey === 'subject'){ const c = document.getElementById('tsCount'); return c ? c.value : ''; }
+  if((p.baseType || p.typeKey) === 'group'){ const g = document.getElementById('tsGroup'); return g ? g.value : ''; }
+  if((p.baseType || p.typeKey) === 'subject'){ const c = document.getElementById('tsCount'); return c ? c.value : ''; }
   return undefined;
 }
 
@@ -320,10 +320,10 @@ function wireProduct(p, subjects){
     if(!attempt){ showToast('Please select the attempt first.', 'error'); return; }
 
     let attemptingFor = '';
-    if(p.typeKey === 'group'){
+    if((p.baseType || p.typeKey) === 'group'){
       attemptingFor = document.getElementById('tsGroup').value;
       if(!attemptingFor){ showToast('Please select the group first.', 'error'); return; }
-    } else if(p.typeKey === 'all'){
+    } else if((p.baseType || p.typeKey) === 'all'){
       attemptingFor = 'All Subjects';
     } else {
       const n = parseInt(document.getElementById('tsCount').value, 10) || 0;
@@ -344,11 +344,11 @@ function wireProduct(p, subjects){
       examToAppear: getExamLabel(p.course, p.level),
       attempt: attempt,
       attemptingFor: attemptingFor,
-      testSeriesType: 'Ambition Series - ' + p.typeLabel,
+      testSeriesType: (p.seriesName || 'Ambition Series') + ' - ' + p.typeLabel,
       productId: p.id,
       groupId: 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
       course: p.course, level: p.level, typeKey: p.typeKey,
-      subjects: p.typeKey === 'subject' ? tsChosen.slice() : [],
+      subjects: (p.baseType || p.typeKey) === 'subject' ? tsChosen.slice() : [],
       mrp: info.mrp, discount: info.discount, price: (finalPrice === undefined ? null : finalPrice),
       coupon: (couponRes && couponRes.ok) ? couponRes.code : '',
       couponOff: (couponRes && couponRes.ok) ? couponRes.off : 0
